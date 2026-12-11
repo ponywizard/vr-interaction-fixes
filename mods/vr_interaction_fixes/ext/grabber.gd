@@ -3,6 +3,7 @@ extends "res://player/pony_grabber.gd"
 # A menu pickup latches only the hand that successfully took the pony.
 # Squeezing a real fist transfers the hold back to the ordinary grab controls.
 var _menu_holds := {}
+const HOOF_INPUT := preload("res://mods/vr_interaction_fixes/hoof_input.gd")
 const MAX_CONTROLLER_HAND_GAP := 0.75
 const CARRY_POSE := preload("res://mods/vr_interaction_fixes/carry_pose.gd")
 # One pose per actor, keyed by the hand that acquired it.
@@ -17,6 +18,8 @@ func _tracked(side: String) -> bool:
 
 func setup(target_pony: Node, left_hand: Node3D, right_hand: Node3D,
 		left_controller: Node3D, right_controller: Node3D, camera: Node3D, anon_body: Node = null) -> void:
+	if not hoof_grabber is HOOF_INPUT:
+		hoof_grabber = HOOF_INPUT.new()
 	super(target_pony, left_hand, right_hand, left_controller, right_controller, camera, anon_body)
 	if not is_in_group("interaction_hint_sources"):
 		add_to_group("interaction_hint_sources")
@@ -94,6 +97,10 @@ func interaction_hint() -> Dictionary:
 	for side: String in SIDES:
 		var pick := _pick(side)
 		if not pick.is_empty():
+			var hoof := (hoof_grabber as HOOF_INPUT).nearer_hoof(side, pick.distance)
+			if hoof != null:
+				return {"target": hoof, "outline": null, "point": _hands[side].global_position,
+					"text": "Grip + trigger · Hold hoof"}
 			return {"target": pick.target, "outline": null, "point": pick.point,
 				"text": "Grip + trigger · Pick up", "pony_pickup": true}
 	return {}

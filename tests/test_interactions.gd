@@ -137,8 +137,67 @@ func world_check(mods: Node, resume: bool) -> void:
 		check(not save_script.catalogue().is_empty(), "checkpoint committed and listed")
 
 	if active and resume:
+		# A populated playtest checkpoint can exercise the resident on its first frame.
+		# The runner's newly created arrival save can legitimately have no ponies yet.
+		if "--pickup-startup" in OS.get_cmdline_user_args():
+			check_resumed_pickup(game, mods)
+			return
 		await save_panel_check(game.saves, save_script.catalogue()[0])
 		if mods.is_active("ponyville_overhaul"): await hall_clearance_check(game)
+
+# Exercise the already-wired grabber at world-ready, including any restored
+# mod state. Only the right controller and its colliding hand are simulated.
+func check_resumed_pickup(game: Node, mods: Node) -> void:
+	var grabber: Node = game.grabber
+	check(is_instance_valid(grabber) and grabber.has_method("wheel_pickup"), "world wired the extended grabber by the first playable frame")
+	if not is_instance_valid(grabber) or not grabber.has_method("wheel_pickup"): return
+	var dj_expected := "--vinyl_party" in OS.get_cmdline_user_args()
+	check(mods.is_active("vinyl_party") == dj_expected, "resumed with the requested DJ mod state")
+	if dj_expected and mods.is_active("vinyl_party"):
+		var dj: Node = mods.get_node("vinyl_party")
+		print("VR_FIXES resumed DJ booth present=", is_instance_valid(dj.get("booth")))
+	var actor: Node3D = grabber.pony
+	for resident: Node3D in grabber.ponies:
+		if is_instance_valid(resident) and resident.name == "StarlightGlimmer":
+			actor = resident
+			break
+	check(is_instance_valid(actor) and actor in grabber.ponies, "resident is registered for pickup at world-ready")
+	if not is_instance_valid(actor) or actor not in grabber.ponies: return
+	var tracker := Tracker.new()
+	var hand := RigidBody3D.new()
+	hand.freeze = true
+	game.add_child(tracker)
+	game.add_child(hand)
+	var previous_hand: Node = grabber._hands.get("right")
+	var previous_controller: Node = grabber._controllers.get("right")
+	grabber._hands.right = hand
+	grabber._controllers.right = tracker
+	tracker.global_position = actor.get_grip_transform("right_chest").origin
+	hand.global_position = tracker.global_position
+	var offered: Dictionary = grabber.interaction_hint()
+	if not offered.get("pony_pickup", false) or offered.get("target") != actor:
+		var hoof: Variant = actor.get("hoof_hold")
+		print("RESUMED_PICKUP resident=", actor.name, " hint=", offered,
+			" hoof_leg=", hoof.leg_index if hoof != null else -1, " cuddle=", actor.get_meta("cuddle_active", false),
+			" spa=", actor.get_meta("spa_care", false), " hand_busy=", grabber.is_holding("right"),
+			" controller=", tracker.global_position, " body=", actor.global_position)
+	check(offered.get("target") == actor and offered.get("pony_pickup", false), "chest pickup hint is available on resume")
+	grabber.set_grip_input("right", true)
+	grabber._physics_step(1.0 / Engine.physics_ticks_per_second)
+	if grabber.held_pony("right") != actor:
+		print("RESUMED_PICKUP torso=", grabber.held_pony("right"), " hoof=", grabber.hoof_grabber.held,
+			" regrip=", grabber._regrip_wait, " controller=", tracker.global_position, " hand=", hand.global_position)
+	check(grabber.held_pony("right") == actor and actor.is_held(), "first physical squeeze picks up the resident on resume")
+	grabber.set_grip_input("right", false)
+	grabber._physics_step(1.0 / Engine.physics_ticks_per_second)
+	check(not grabber.is_holding("right") and not actor.is_held(), "first physical release clears the resumed hold")
+	check(grabber.wheel_pickup("right", false) and grabber.held_pony("right") == actor, "wheel can pick up the same resident on resume")
+	grabber.wheel_put_down()
+	grabber.set_grip_input("right", null)
+	grabber._hands.right = previous_hand
+	grabber._controllers.right = previous_controller
+	hand.free()
+	tracker.free()
 
 func save_panel_check(store: Node, save: Dictionary) -> void:
 	var menu: Node = load("res://world/ui/save_menu.gd").new()

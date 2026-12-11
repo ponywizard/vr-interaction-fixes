@@ -8,9 +8,24 @@ class Controller extends Node3D:
 class Hand extends RigidBody3D:
 	var held_object: Node
 
+class Hoof extends RefCounted:
+	var leg_index := -1
+	var contact := Vector3.ZERO
+	func active() -> bool: return leg_index >= 0
+	func candidate(at: Vector3, reach: float) -> Dictionary:
+		var distance := at.distance_to(contact)
+		return {"distance": distance} if not active() and distance < reach else {}
+	func begin(_hit: Dictionary, _at: Vector3) -> bool:
+		leg_index = 0
+		return true
+	func update(_at: Vector3) -> void: pass
+	func release() -> void: leg_index = -1
+
 class Pony extends Node3D:
 	var hoof_hold: Variant
 	var held_grip := ""
+	var on_ground := true
+	func grounded() -> bool: return on_ground
 	func get_grip_transform(grip: String) -> Transform3D:
 		var offset := 0.125 if grip == "right_chest" else -0.125 if grip == "left_chest" else 0.0
 		return Transform3D(global_basis, to_global(Vector3.RIGHT * offset))
@@ -121,6 +136,37 @@ func run() -> void:
 		actor.remove_meta("spa_client")
 	check(grabber.wheel_pickup("left", false) and grabber.is_carrying(actor), "wheel pickup can use the restored tracked-hand offer")
 	grabber.wheel_put_down()
+
+	# A shoulder contact can be inside both native grab volumes.
+	grabber.set_grip_input("left", false)
+	grabber._physics_step(0.016)
+	var hoof := Hoof.new()
+	actor.hoof_hold = hoof
+	hand.position.x = 0.14
+	tracker.position = hand.position
+	hoof.contact.x = 0.18
+	check(grabber.interaction_hint().get("pony_pickup", false), "nearer chest wins the hint inside both grab volumes")
+	grabber.set_grip_input("left", true)
+	grabber._physics_step(0.016)
+	check(grabber.held_pony("left") == actor and not hoof.active(), "squeeze at the shoulder takes the nearer chest")
+	grabber.set_grip_input("left", false)
+	grabber._physics_step(0.016)
+	hand.position.x = 0.19
+	tracker.position = hand.position
+	actor.on_ground = false
+	check(grabber.interaction_hint().get("pony_pickup", false), "airborne pony does not offer a hoof the solver cannot hold")
+	actor.on_ground = true
+	check(grabber.interaction_hint().get("text") == "Grip + trigger · Hold hoof", "nearer foreleg advertises a hoof hold")
+	grabber.set_grip_input("left", true)
+	grabber._physics_step(0.016)
+	check(hoof.active() and not grabber.is_carrying(actor), "squeeze at the nearer foreleg still takes the hoof")
+	hand.position.x = 0.125
+	tracker.position = hand.position
+	grabber._physics_step(0.016)
+	check(hoof.active() and not grabber.is_carrying(actor), "moving to the chest preserves an existing hoof hold")
+	grabber.set_grip_input("left", false)
+	grabber._physics_step(0.016)
+	check(not hoof.active() and not grabber.is_holding("left"), "opening the hand releases the hoof")
 
 	world.queue_free()
 	await process_frame
