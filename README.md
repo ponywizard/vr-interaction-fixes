@@ -10,7 +10,11 @@ Room-scale VR fixes for Home: Equestria 0.3.3.5-maredev. Install this pack on it
 
 ## Install or upgrade
 
-Open **Settings → Mods → Open mods folder**, place the fixes pack there and restart. If you use the older combined wheel playtest, replace its pack with Action Wheel 0.5.1 or newer, or remove the old pack before installing these fixes.
+1. Download **vr_interaction_fixes.pck** from the [latest fixes release](https://github.com/ponywizard/vr-interaction-fixes/releases/latest).
+2. In the game, open **Settings → Mods → Open mods folder** and put the pack there.
+3. Restart the game. Bring a free hand near a pony’s chest to see the pickup hint.
+
+The fixes work on their own. For carry commands on the Ponies menu, install [VR Action Wheel](https://github.com/ponywizard/vr-action-wheel/releases/latest) alongside them. If you use the old combined 0.4.0 playtest pack, remove it or replace it with Action Wheel 0.5.1 or newer.
 
 ## Build and check
 
