@@ -6,15 +6,15 @@ Room-scale VR fixes for Home: Equestria 0.3.3.5-maredev. Install this pack on it
 - Continue in Settings and Close in Saved games dismiss the pointer on trigger release. Settings fields accept controller or physical keyboard input, and the save rename field keeps focus while you edit.
 - In Ponyville Overhaul, the Town Hall chest panel opens clear of the lid. Its two lists fit on the panel and scroll under the right-hand pointer.
 - With the physical briefcase open, the free hand can grip a nearby item or buy it at the displayed price. Drop it over the tray or a compatible slot to store it.
-- Grip and trigger near a pony's chest for the ordinary upright carry. The pose follows the hand and travels with the rig while walking or turning. With **VR Action Wheel** installed, its Ponies menu also offers pickup, bridal carry and put-down. In a cradle, the free hand can support the pose. The game's adult and relationship checks apply to its kiss interaction.
+- Bring a free hand near a pony’s chest until **Grip + trigger · Pick up** appears. Squeeze both controls for an upright carry and release to put the pony down. A controller within 35 cm of a chest grip can take it when the physics hand stops on the pony, provided the two hand positions are within 75 cm and the path is clear of other obstacles. The pose follows the hand and travels with the rig while walking or turning. With **VR Action Wheel** installed, its Ponies menu also offers pickup, bridal carry and put-down. In a cradle, the free hand can support the pose. The game's adult and relationship checks apply to its kiss interaction.
 
 ## Install or upgrade
 
-Open **Settings → Mods → Open mods folder**, place the fixes pack there and restart. If you use the older combined wheel playtest, replace its pack with Action Wheel 0.5.0 or remove the old pack before installing these fixes.
+Open **Settings → Mods → Open mods folder**, place the fixes pack there and restart. If you use the older combined wheel playtest, replace its pack with Action Wheel 0.5.1 or newer, or remove the old pack before installing these fixes.
 
 ## Build and check
 
-The 0.1.0 sources extract the interaction scripts from the combined wheel at game commit `ceeeb442`. The menu extensions adapt Overhaul's typing and close-button fixes, including `f161fba1`, for the stock game. The mod uses the game's entry hooks and script extensions and ships its own resources.
+The 0.1.0 sources extract the interaction scripts from the combined wheel at game commit `ceeeb442`. The menu extensions adapt Overhaul's typing and close-button fixes, including `f161fba1`, for the stock game. Version 0.1.1 includes Overhaul’s tracked-hand chest pickup and prompts, traced to game commit `481109e6`. The mod uses the game's entry hooks and script extensions and ships its own resources.
 
 Run from this repository with the matching game source checkout and Linux export selected in your shell.
 

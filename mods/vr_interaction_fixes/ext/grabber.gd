@@ -3,6 +3,7 @@ extends "res://player/pony_grabber.gd"
 # A menu pickup latches only the hand that successfully took the pony.
 # Squeezing a real fist transfers the hold back to the ordinary grab controls.
 var _menu_holds := {}
+const MAX_CONTROLLER_HAND_GAP := 0.75
 const CARRY_POSE := preload("res://mods/vr_interaction_fixes/carry_pose.gd")
 # One pose per actor, keyed by the hand that acquired it.
 var _poses := {}
@@ -11,15 +12,98 @@ var _previous_render_priority := 0
 
 func _tracked(side: String) -> bool:
 	var tracker: Node3D = _controllers.get(side)
-	return is_instance_valid(tracker) and tracker.get_is_active() and tracker.get_has_tracking_data() and tracker.global_transform.is_finite()
+	return is_instance_valid(tracker) and (not tracker.has_method("get_is_active") or tracker.get_is_active()) \
+		and (not tracker.has_method("get_has_tracking_data") or tracker.get_has_tracking_data()) and tracker.global_transform.is_finite()
+
+func setup(target_pony: Node, left_hand: Node3D, right_hand: Node3D,
+		left_controller: Node3D, right_controller: Node3D, camera: Node3D, anon_body: Node = null) -> void:
+	super(target_pony, left_hand, right_hand, left_controller, right_controller, camera, anon_body)
+	if not is_in_group("interaction_hint_sources"):
+		add_to_group("interaction_hint_sources")
+
+# The physics hand can stop on the pony before reaching a chest grip. Test the
+# tracked position, allowing only this pony's colliders between the two hands.
+func _clear_to_controller(hand: Node3D, at: Vector3, actor: Node3D) -> bool:
+	var gap := hand.global_position.distance_to(at)
+	if not is_finite(gap) or gap > MAX_CONTROLLER_HAND_GAP: return false
+	if gap < 0.001: return true
+	var mask := 0xFFFFFFFF
+	var excluded: Array[RID] = []
+	if hand is CollisionObject3D:
+		mask = hand.collision_mask
+		excluded.append(hand.get_rid())
+	var query := PhysicsRayQueryParameters3D.create(hand.global_position, at, mask, excluded)
+	query.hit_from_inside = true
+	var space := hand.get_world_3d().direct_space_state
+	for _attempt in 32:
+		var hit := space.intersect_ray(query)
+		if hit.is_empty(): return true
+		var collider := hit.get("collider") as Node
+		if collider == null or (collider != actor and not actor.is_ancestor_of(collider)): return false
+		excluded.append(hit.rid)
+		query.exclude = excluded
+	return false
+
+func _pick(side: String) -> Dictionary:
+	var hand: Node3D = _hands.get(side)
+	if not is_instance_valid(hand) or not hand.is_inside_tree() or not _tracked(side) or is_holding(side): return {}
+	if hand.get_meta("inventory_busy", false) or hand.get_meta("pony_inspection", false) or is_instance_valid(hand.get("held_object")): return {}
+	var at: Vector3 = _controllers[side].global_position
+	var other := _other(side)
+	var other_pony := held_pony(other)
+	var best := {}
+	var distance := reach
+	for actor: Node3D in ponies:
+		if not is_instance_valid(actor) or not actor.has_method("get_grip_transform"): continue
+		var size: Variant = actor.get("body_scale")
+		var span := GRIP_SPAN * maxf(1.0, float(size) if size != null else 1.0)
+		if actor.global_position.distance_to(at) > distance + span: continue
+		if actor.get_meta("cuddle_active", false) or (actor.has_meta("spa_client") and actor.get_meta("spa_care", false)): continue
+		if actor.get("hoof_hold") != null and actor.hoof_hold.leg_index >= 0: continue
+		for grip: String in GRIP_NAMES:
+			if other_pony == actor and _grip_of[other] == grip: continue
+			var point: Vector3 = actor.get_grip_transform(grip).origin
+			var gap := at.distance_to(point)
+			if not is_finite(gap) or gap > distance: continue
+			if not _clear_to_controller(hand, at, actor): break
+			best = {"target": actor, "grip": grip, "point": point, "distance": gap}
+			distance = gap
+	return best
+
+func _retarget(only_side: String = "") -> void:
+	var distance := INF
+	for side: String in SIDES:
+		if only_side != "" and side != only_side: continue
+		var pick := _pick(side)
+		if pick.is_empty(): continue
+		var score: float = pick.distance - (100.0 if _grip_pressed(side) else 0.0)
+		if score < distance:
+			pony = pick.target
+			distance = score
+
+func _nearest_free_grip(side: String, _hand: Node3D) -> String:
+	var pick := _pick(side)
+	return pick.grip if not pick.is_empty() and pick.target == pony else ""
+
+func interaction_hint() -> Dictionary:
+	for side: String in SIDES:
+		var held := held_pony(side)
+		if held != null:
+			return {"target": held, "outline": null, "point": held.get_grip_transform(_grip_of[side]).origin,
+				"text": "Release grip + trigger · Put down"}
+	for side: String in SIDES:
+		var pick := _pick(side)
+		if not pick.is_empty():
+			return {"target": pick.target, "outline": null, "point": pick.point,
+				"text": "Grip + trigger · Pick up", "pony_pickup": true}
+	return {}
 
 func _grip_reading(side: String) -> bool:
 	if _assisted_hand(side) and not _tracked(side): return false
 	var physical := super(side)
 	if not _menu_holds.has(side): return physical
 	var hand: Node = _hands.get(side)
-	var tracker: Node = _controllers.get(side)
-	var tracking := is_instance_valid(tracker) and bool(tracker.get_is_active()) and bool(tracker.get_has_tracking_data())
+	var tracking := _tracked(side)
 	var occupied: bool = not is_instance_valid(hand) or hand.get_meta("inventory_busy", false)
 	if physical or occupied or not tracking or held_pony(side) != _menu_holds[side].get_ref():
 		_menu_holds.erase(side)
@@ -27,21 +111,8 @@ func _grip_reading(side: String) -> bool:
 	return true
 
 func wheel_pickup(side: String, bridal: bool) -> bool:
-	# The Overhaul picker accounts for walls, tracking, occupied hands, hoof
-	# holds and spa/cuddle ownership. Re-evaluate it on the physics tick.
-	if is_holding(side) or _regrip_wait.has(side): return false
-	var hand: Node3D = _hands.get(side)
-	var ctrl: Node = _controllers.get(side)
-	if not is_instance_valid(hand) or not is_instance_valid(ctrl) or not ctrl.get_is_active() or not ctrl.get_has_tracking_data(): return false
-	if hand.get_meta("inventory_busy", false) or hand.get_meta("pony_inspection", false) or is_instance_valid(hand.get("held_object")): return false
-	var actor: Node
-	if has_method("_pick"):
-		var offer: Dictionary = call("_pick", side)
-		actor = offer.get("target")
-	else:
-		# The shipped game checks the colliding physics hand's reach directly.
-		_retarget(side)
-		if is_instance_valid(pony) and _near_grip(side, hand): actor = pony
+	if _regrip_wait.has(side): return false
+	var actor: Node = _pick(side).get("target")
 	if not is_instance_valid(actor): return false
 	if bridal and not _can_cradle(actor): return false
 	pony = actor
