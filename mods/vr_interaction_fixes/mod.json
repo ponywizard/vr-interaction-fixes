@@ -7,6 +7,8 @@
 	"description": "Fit room-scale menus, route text to the focused panel, and dismiss the pointer when its panel closes.",
 	"entry": "res://mods/vr_interaction_fixes/main.gd",
 	"extends": [
+		"res://mods/vr_interaction_fixes/ext/panel_keyboard.gd",
+		"res://mods/vr_interaction_fixes/ext/save_browser.gd",
 		"res://mods/vr_interaction_fixes/ext/save_menu.gd",
 		"res://mods/vr_interaction_fixes/ext/settings.gd",
 		"res://mods/vr_interaction_fixes/ext/title.gd"
