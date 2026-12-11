@@ -1,0 +1,29 @@
+# VR Interaction Fixes
+
+Room-scale VR fixes for Home: Equestria 0.3.3.5-maredev. Install this pack on its own to keep the game's wrist menus and map binding.
+
+- Settings, Saved games and the title's Load game page use a wider surface. Controller hits line up with the displayed controls. The right stick scrolls the list you point at in Settings and Saved games.
+- Continue in Settings and Close in Saved games dismiss the pointer on trigger release. Settings fields accept controller or physical keyboard input, and the save rename field keeps focus while you edit.
+- In Ponyville Overhaul, the Town Hall chest panel opens clear of the lid. Its two lists fit on the panel and scroll under the right-hand pointer.
+- With the physical briefcase open, the free hand can grip a nearby item or buy it at the displayed price. Drop it over the tray or a compatible slot to store it.
+- Grip and trigger near a pony's chest for the ordinary upright carry. The pose follows the hand and travels with the rig while walking or turning. With **VR Action Wheel** installed, its Ponies menu also offers pickup, bridal carry and put-down. In a cradle, the free hand can support the pose. The game's adult and relationship checks apply to its kiss interaction.
+
+## Install or upgrade
+
+Open **Settings → Mods → Open mods folder**, place the fixes pack there and restart. If you use the older combined wheel playtest, replace its pack with Action Wheel 0.5.0 or remove the old pack before installing these fixes.
+
+## Build and check
+
+The 0.1.0 sources extract the interaction scripts from the combined wheel at game commit `ceeeb442`. The menu extensions adapt Overhaul's typing and close-button fixes, including `f161fba1`, for the stock game. The mod uses the game's entry hooks and script extensions and ships its own resources.
+
+Run from this repository with the matching game source checkout and Linux export selected in your shell.
+
+```sh
+python3 tools/build_pack.py --game-source "$GAME_SOURCE" --godot "$GAME_EXPORT/HomeEquestria.x86_64"
+python3 tools/check_pack.py "$GAME_EXPORT" --worlds
+python3 tools/check_pack.py "$GAME_EXPORT" --companion "$WHEEL_PACK" --worlds
+```
+
+The pack and check logs are written into the local dist directory. Each check run uses an isolated profile. Use `--load-only` in place of `--worlds` to check package loading. The world checks create a save, resume it, disable this mod, and resume it again.
+
+For headset testing, use the stock wrist gestures and map binding with the fixes pack alone. Aim and release on Continue and on the save browser's Close button, then reopen both panels and check the ray follows the controller. Edit a field, buy an item beside the open case, and try a physical carry. With the wheel also enabled, check both carry poses while moving and looking around. The old 0.4.0 playtest recorded an intermittent palm-placement failure at variable frame rate; recheck both palms under normal headset timing.
