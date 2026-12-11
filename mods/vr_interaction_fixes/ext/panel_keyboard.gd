@@ -11,7 +11,7 @@ func setup(surface: Node, width: float, font: int) -> void:
 			break
 
 func _update_key_file_controls(owner: Control, button: Button, hint: Control) -> void:
-	var secret := owner is LineEdit and owner.secret
+	var secret := owner is LineEdit and (owner as LineEdit).secret
 	button.visible = secret
 	hint.visible = secret
 	status.visible = secret
