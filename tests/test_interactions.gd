@@ -61,10 +61,15 @@ class ChestUI extends RoomUI:
 	var held := {}
 	func hand_sample(side: String) -> Dictionary: return samples.get(side, {})
 	func hand_busy(_side: String) -> bool: return false
+	func _map_open() -> bool: return false
 	func _claim(_side: String, _value: bool) -> void: pass
 	func _close_map() -> void: pass
 	func _release_case() -> void: pass
 	func _haptic(_side: String) -> void: pass
+
+class MixedOffer extends Node3D:
+	func grab_offers() -> Array[Dictionary]:
+		return [{"target": self, "text": "Grip + trigger · Pick up   Trigger · Sit"}]
 
 class ChestWorld extends RigWorld:
 	var world_context: Node
@@ -464,6 +469,32 @@ func bridal_check() -> void:
 	right.position = Vector3(0.19, 1.22, -0.24)
 	for tick in 60: await physics_frame
 	var neutral: Vector3 = pony.get_grip_transform("chest").origin
+	var ui := _chest_ui(scene)
+	ui.case.hide()
+	ui.camera.global_transform = camera.global_transform
+	var moving_body := CharacterBody3D.new()
+	ui.add_child(moving_body)
+	ui.player_body = moving_body
+	var hints: Node = load("res://world/ui/interaction_hints.gd").new()
+	scene.add_child(hints)
+	hints.setup(scene, ui)
+	hints._physics_process(0.1)
+	check(hints.visible and "Put down" in hints._text, "carry release prompt visible at rest")
+	moving_body.velocity = Vector3.RIGHT * 2.0
+	hints._physics_process(0.1)
+	check(not hints.visible and grabber.is_carrying(pony), "walking hides the release prompt without dropping the pony")
+	var offer := MixedOffer.new()
+	ui.add_child(offer)
+	offer.add_to_group("magic_grab_sources")
+	check(hints.selection().text == "Trigger · Sit", "walking preserves a separate trigger action beside a grip hint")
+	offer.free()
+	moving_body.velocity = Vector3.ZERO
+	hints._physics_process(0.05)
+	check(not hints.visible, "a brief pause between steps does not flash the prompt")
+	hints._physics_process(0.2)
+	check(hints.visible and "Put down" in hints._text, "release prompt returns on stopping")
+	hints.free()
+	ui.free()
 	var head: Vector3 = pony.skeleton.to_global(pony.skeleton.get_bone_global_pose(pony.skeleton.find_bone("pony_head")).origin)
 	check(neutral.distance_to(camera.position + Vector3(0, -0.38, -0.40)) < 0.065 and head.x < neutral.x - 0.15, "relaxed arms put her barrel in front and her head to the left")
 	var eye_to_head := camera.to_local(head)
