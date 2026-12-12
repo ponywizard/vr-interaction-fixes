@@ -298,8 +298,15 @@ func chest_check() -> void:
 	_point_and_click(menu, ui, menu._chest_list.get_child(0).get_child(-1))
 	for tick in 4: await process_frame
 	check(menu._chest_list.get_child(0).get_child(-1).text == "Sure?" and store.entries(game)[0].count == 4, "Discard all still requires confirmation")
-	menu.close()
+	check(menu.pointer.visible, "chest ray visible before closing")
+	_point_and_click(menu, ui, menu._page.get_child(0).get_child(-1))
+	check(not menu.opened and not menu.pointer.visible, "trigger release on Close leaves no chest ray")
 	check(not chest.is_open() and not panel.visible and not ui.player_body.controls_locked, "closing the chest releases the room-scale controls")
+	chest.access()
+	menu._process(0.016)
+	check(menu.opened and menu.pointer.visible, "chest pointer works again after reopening")
+	menu.close()
+	check(not menu.pointer.visible, "direct close hides the chest pointer")
 	game.free()
 
 func hall_clearance_check(game: Node) -> void:

@@ -15,6 +15,11 @@ func _on_visibility() -> void:
 	var opened: bool = panel.is_visible_in_tree() and menu.opened
 	set_process(opened)
 	if not opened: return
+	# The menu creates its pointer after adding the panel. On trigger release
+	# it can call aim() again after Close has already hidden both nodes.
+	var pointer := menu.get("pointer") as Node3D
+	if is_instance_valid(pointer) and not pointer.visibility_changed.is_connected(_guard_pointer):
+		pointer.visibility_changed.connect(_guard_pointer)
 	panel.resize(LAYOUT.SIZE)
 	menu._build(Vector2(LAYOUT.SIZE))
 	var chest: Node3D = menu.chest
@@ -42,6 +47,10 @@ func _on_visibility() -> void:
 	var half_height: float = panel.display.pixel_size * panel.viewport.size.y * scale_factor * 0.5
 	center.y = maxf(eye.y, hinge.global_position.y + radius + LID_MARGIN + half_height)
 	panel.global_transform = Transform3D(Basis.looking_at(eye - center, Vector3.UP, true).scaled(Vector3.ONE * scale_factor), center)
+
+func _guard_pointer() -> void:
+	if not menu.opened and menu.pointer.visible:
+		menu.pointer.hide()
 
 func _process(delta: float) -> void:
 	LAYOUT.scroll_pointed_list(panel, menu.ui, delta)
